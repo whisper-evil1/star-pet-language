@@ -306,6 +306,7 @@
   }
 
   function hop() {
+    if (window.Lively) window.Lively.pulse(petImg, 'jump');
     petWrap.classList.remove('hop');
     void petWrap.offsetWidth;
     petWrap.classList.add('hop');

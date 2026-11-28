@@ -13,6 +13,7 @@
 """
 import ctypes
 import json
+import math
 import os
 import random
 import sys
@@ -321,7 +322,10 @@ class PetApp:
         self.pet_x, self.pet_y = sw - 460, sh - 420
         self.root.geometry("%dx%d+%d+%d" % (self.W, self.W, self.pet_x, self.pet_y))
         self.label = tk.Label(self.root, bg=KEY, bd=0, highlightthickness=0)
-        self.label.pack()
+        # 用 place 而非 pack：每帧按有机曲线微调落点，做呼吸浮动与重心摆动
+        self.label.place(x=0, y=0)
+        self.lively_seed = random.random() * 97 + 1
+        self.excite_t = 0.0
 
         # 气泡窗口
         self.bub = tk.Toplevel(self.root)
@@ -1125,6 +1129,7 @@ class PetApp:
         if self.state != state:
             self.state = state
             self.frame = 0
+            self.excite_t = time.time()   # 状态切换带一次弹性回弹，不硬切
             if state == "sleep":
                 self.bub.withdraw()
                 self._start_puffs()
@@ -1136,6 +1141,27 @@ class PetApp:
         frames = self.photo_cache[self.state]
         idx = min(self.frame, len(frames) - 1)
         self.label.configure(image=frames[idx])
+
+    def _micro_move(self):
+        """持续微动：多频叠加的呼吸浮动 + 重心摆动 + 状态切换的弹性回弹。
+        只移动 label 在窗口内的落点，不重建图片，30ms 一次也能保持流畅。"""
+        t = time.time()
+        s = self.lively_seed
+        sway = math.sin(t * 0.83 + s * 2.3) * 0.66 + math.sin(t * 1.91 + s * 0.7) * 0.34
+        bob = math.sin(t * 2.31 + s * 1.1) * 0.55 + math.sin(t * 0.69 + s * 2.9) * 0.45
+        env = 0.72 + 0.28 * math.sin(t * 0.17 + s * 3.1)
+        dx = sway * 2.2 * env
+        dy = -bob * 2.6 * env
+        # 位移类状态减弱微动，避免和真实走路/飞行/拖拽打架
+        if self.state in ("walk", "walk_left", "fly", "fly_left", "parachute", "drop", "drag"):
+            dx *= 0.35
+            dy *= 0.35
+        e = math.exp(-(t - self.excite_t) * 3.2) if self.excite_t else 0.0
+        if e > 0.002:
+            wob = math.sin((t - self.excite_t) * 15)
+            dy -= abs(wob) * 6 * e
+            dx += wob * 2.5 * e
+        self.label.place(x=int(round(dx)), y=int(round(dy)))
 
     @staticmethod
     def _alpha_to_key(img):
@@ -2330,7 +2356,10 @@ class PetApp:
 
         spec = self.manifest["actions"].get(self.state, {"fps": 6, "loop": True})
         fps = spec.get("fps", 6)
-        if now - self.last_tick >= 1.0 / max(fps, 1):
+        # 帧间隔做轻微起伏，走路/扇翅不再是匀速机械循环
+        jitter = 1.0 + 0.18 * math.sin(now * 0.83 + self.lively_seed) + \
+            0.09 * math.sin(now * 1.91 + self.lively_seed * 0.7)
+        if now - self.last_tick >= (1.0 / max(fps, 1)) * jitter:
             self.last_tick = now
             frames = self.imgs[self.state]
             if len(frames) > 1:
@@ -2348,6 +2377,7 @@ class PetApp:
         # 聊天气泡跟随宠物移动（拖拽/走路/飞行时都贴着）
         if self._chat_win is not None and self._chat_win.winfo_exists():
             self._place_chat_bubble()
+        self._micro_move()
         self.root.after(30, self._tick)
 
     def _after_once(self):

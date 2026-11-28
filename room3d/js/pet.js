@@ -63,6 +63,7 @@ export class Pet {
     this.baseY = 0;
     this.hop = 0;
     this.time = 0;
+    this.livelySeed = Math.random() * 97 + 1;
     this.textures = [];
     this.viewIdx = -1;
     this.mirror = false;
@@ -162,9 +163,12 @@ export class Pet {
     let y = 0;
     let sy = 1, sx = 1;
     let shadowK = 1;
+    const org = (window.Lively && window.Lively.organic)
+      ? window.Lively.organic(this.time, this.livelySeed)
+      : { breath: 0, sway: 0, bob: 0, env: 1, blink: false };
 
     if (this.state === 'walk') {
-      y = Math.abs(Math.sin(this.time * 9)) * 0.022;
+      y = Math.abs(org.bob) * 0.022 * (0.82 + 0.18 * Math.sin(this.time * 0.37 + this.livelySeed));
       this.hop = 0;
     } else if (this.state === 'sleep' || this.state === 'rest') {
       y = -0.055;
@@ -173,7 +177,7 @@ export class Pet {
       y = -0.02;
       sy = 0.92; sx = 1.04;
     } else if (this.state === 'play') {
-      y = Math.abs(Math.sin(this.time * 6.5)) * 0.26;
+      y = Math.abs(org.bob) * 0.26 * (0.85 + 0.15 * Math.sin(this.time * 0.43));
       shadowK = 1 + y * 0.9;
     } else if (this.state === 'climb') {
       y = this.climbY || 0;
@@ -181,11 +185,15 @@ export class Pet {
       sy = 0.96; sx = 1.0;
     } else {
       // idle：呼吸
-      y = Math.sin(this.time * 2.1) * 0.006;
+      y = org.bob * 0.008 * org.env;
     }
 
     this.baseY = y;
     this.group.position.set(this.pos.x, y, this.pos.y);
+    sy += org.breath * 0.014 * org.env;
+    sx -= org.breath * 0.009 * org.env;
+    if (org.blink) sy *= 0.975;
+    this.mesh.rotation.z = org.sway * 0.028 * org.env;
     this.mesh.scale.set(sx * (this.mirror ? -1 : 1), sy, 1);
     this.mesh.position.y = 0.55 * sy;
 

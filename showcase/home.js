@@ -1,6 +1,7 @@
 /* 星宠语 · 宠物小屋
  * 结构：
- *   SCR / PALETTES   五个场景的程序化 SVG（白天 / 夜晚两套配色）
+ *   SCR / PALETTES   八个场景的程序化 SVG（白天 / 夜晚两套配色）
+ *   lively.js        跨模块共用的有机微动与动作脉冲
  *   state            当前宠物 / 场景 / 时段 / 挂件 / 三项状态（localStorage 记忆）
  *   交互             场景切换、换伙伴、聊天、穿搭、喂食、图鉴、去展厅
  */
@@ -1319,13 +1320,15 @@
   }
 
   function say(text, ms) {
+    if (window.Lively) window.Lively.pulse(petImg, 'wave');
     bubble.textContent = text;
     bubble.classList.add('on');
     clearTimeout(bubbleTimer);
     bubbleTimer = setTimeout(function () { bubble.classList.remove('on'); }, ms || 4200);
   }
 
-  function hop() {
+  function hop(kind) {
+    if (window.Lively) window.Lively.pulse(petImg, kind || 'jump');
     petSprite.classList.remove('happy');
     void petSprite.offsetWidth;
     petSprite.classList.add('happy');

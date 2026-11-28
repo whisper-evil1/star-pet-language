@@ -902,6 +902,7 @@
 
   // ---------- 主循环 ----------
   var petBaseY = 0;
+  var livSeed = Math.random() * 97 + 1;
 
   function animate() {
     requestAnimationFrame(animate);
@@ -947,10 +948,12 @@
     haloMat.opacity = 0.46 + Math.sin(t * 0.9 + 1.2) * 0.07;
     edge.material.opacity = 0.45 + Math.sin(t * 1.4) * 0.12;
 
-    // 宠物：呼吸 + 呼吸缩放 + 拖拽时的倾斜
-    var breathe = 1 + Math.sin(t * 1.15) * 0.006;
+    // 宠物：多频呼吸 + 重心摆动（不是匀速单频循环）
+    var org = window.Lively ? window.Lively.organic(t, livSeed) :
+      { breath: Math.sin(t * 1.15), sway: 0, bob: 0, env: 1, blink: false };
+    var breathe = 1 + org.breath * 0.011 * org.env;
     var baseScale = state.scale;
-    var lean = THREE.MathUtils.clamp(state.spinVel * 0.055, -0.18, 0.18);
+    var lean = THREE.MathUtils.clamp(state.spinVel * 0.055, -0.18, 0.18) + org.sway * 0.014 * org.env;
 
     // 跳一下（双击打招呼）
     if (state.hopV !== 0 || state.hop !== 0) {
