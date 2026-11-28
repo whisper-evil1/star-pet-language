@@ -27,3 +27,6 @@ assets/pets/*/frames_raw/
 
 # 网页版心情打卡数据（由桌宠自动生成）
 showcase/data/mood_log.js
+
+# 打包产物
+dist/
