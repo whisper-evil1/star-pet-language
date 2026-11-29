@@ -1881,3 +1881,192 @@
     }
   } catch (e) { /* 忽略 */ }
 })();
+
+/* ---------------- 登录 / 注册：应用自有账号（同源 Function，服务端保存账号） ---------------- */
+(function () {
+  var API = '/functions/v1/app/api';
+  var btn = document.getElementById('btnAuth');
+  var modal = document.getElementById('authModal');
+  if (!btn || !modal) return;
+
+  var formsWrap = document.getElementById('authForms');
+  var loggedWrap = document.getElementById('authLogged');
+  var msgEl = document.getElementById('authMsg');
+  var busy = false;
+  var user = null;
+
+  // 只映射本应用公开的错误码，不渲染服务端任意文本。
+  var MSG = {
+    invalid_username: '用户名不合规：2–32 位，用中文、小写字母、数字、下划线或短横线，且不以符号开头。',
+    invalid_password: '密码至少 8 位（最长 256 字节）。',
+    username_taken: '这个用户名已经被注册啦，换一个试试。',
+    invalid_credentials: '用户名或密码不对，再想想？',
+    rate_limited: '尝试太频繁了，歇几分钟再来。',
+    login_required: '请先登录。',
+    origin_forbidden: '请求来源不对，请在正式站点访问。',
+    payload_too_large: '输入太长了。',
+    network_error: '网络没通，稍等一下再试。',
+    service_unavailable: '服务暂时不可用，稍后再试。',
+    logout_unconfirmed: '退出结果还没确认，可以再点一次退出。'
+  };
+  function msgFor(err) {
+    var code = err && err.code;
+    if (code === 'service_unavailable' && err.gatewayCode) {
+      return '请求被平台安全网关拦截（HTTP ' + err.status + ' / ' + err.gatewayCode + '）。请用电脑或手机的系统浏览器打开本站再试。';
+    }
+    var m = MSG[code] || '操作没成功，稍后再试。';
+    if (code === 'service_unavailable' && err && err.status) m += '（HTTP ' + err.status + '）';
+    return m;
+  }
+
+  function showMsg(text, ok) {
+    msgEl.textContent = text || '';
+    msgEl.classList.toggle('show', !!text);
+    msgEl.classList.toggle('ok', !!ok);
+  }
+  function setBusy(v) {
+    busy = v;
+    modal.classList.toggle('busy', v);
+  }
+  function renderButton() {
+    if (user) {
+      btn.textContent = '🐾 ' + user.username;
+      btn.title = '已登录：' + user.username;
+    } else {
+      btn.textContent = '登录 / 注册';
+      btn.title = '';
+    }
+  }
+  function renderModal() {
+    loggedWrap.hidden = !user;
+    formsWrap.hidden = !!user;
+    if (user) document.getElementById('authWho').textContent = user.username;
+  }
+  function openModal() {
+    renderModal();
+    showMsg('');
+    modal.hidden = false;
+    if (!user) document.getElementById('loginName').focus();
+  }
+  function closeModal() { modal.hidden = true; }
+  function switchTab(t) {
+    document.getElementById('authTabLogin').classList.toggle('on', t === 'login');
+    document.getElementById('authTabReg').classList.toggle('on', t === 'reg');
+    document.getElementById('authPaneLogin').classList.toggle('on', t === 'login');
+    document.getElementById('authPaneReg').classList.toggle('on', t === 'reg');
+    showMsg('');
+  }
+
+  // 网关层错误（如 BOT_DETECTED）的 code 字段不是本应用协议的 error 字段；
+  // 只接受大写下划线形态的令牌，不渲染服务端任意文本。
+  function gatewayCode(data) {
+    return (data && typeof data.code === 'string' && /^[A-Z_][A-Z0-9_]{1,40}$/.test(data.code)) ? data.code : '';
+  }
+
+  function post(path, body) {
+    return fetch(API + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      return res.json().catch(function () { throw { code: 'service_unavailable', status: res.status }; }).then(function (data) {
+        if (!res.ok) {
+          throw data && data.error
+            ? { code: data.error, status: res.status }
+            : { code: 'service_unavailable', status: res.status, gatewayCode: gatewayCode(data) };
+        }
+        return data;
+      });
+    }, function () { throw { code: 'network_error' }; });
+  }
+
+  // register/login 均为幂等效果（用户名唯一约束 / 会话令牌唯一），5xx 时安全重试一次。
+  function postRetry(path, body) {
+    return post(path, body).catch(function (err) {
+      if (err && err.status >= 500 && !err.retried) {
+        return new Promise(function (r) { setTimeout(r, 400); }).then(function () {
+          return post(path, body).catch(function (e2) { e2.retried = true; throw e2; });
+        });
+      }
+      throw err;
+    });
+  }
+
+  function submitLogin() {
+    if (busy) return;
+    var name = document.getElementById('loginName').value;
+    var pass = document.getElementById('loginPass').value;
+    if (!name.trim() || !pass) { showMsg('把用户名和密码都填上吧。'); return; }
+    setBusy(true); showMsg('');
+    postRetry('/login', { username: name, password: pass })
+      .then(function (data) {
+        user = data.user;
+        renderButton(); renderModal();
+        showMsg('欢迎回来，' + user.username + '！', true);
+        setTimeout(closeModal, 900);
+      })
+      .catch(function (err) { showMsg(msgFor(err)); })
+      .then(function () { setBusy(false); });
+  }
+
+  function submitRegister() {
+    if (busy) return;
+    var name = document.getElementById('regName').value;
+    var pass = document.getElementById('regPass').value;
+    var pass2 = document.getElementById('regPass2').value;
+    if (!name.trim() || !pass) { showMsg('把用户名和密码都填上吧。'); return; }
+    if (pass !== pass2) { showMsg('两次输入的密码不一样。'); return; }
+    setBusy(true); showMsg('');
+    postRetry('/register', { username: name, password: pass })
+      .then(function (data) {
+        user = data.user;
+        renderButton(); renderModal();
+        showMsg('注册成功，' + user.username + ' 已经住进星宠语！', true);
+        setTimeout(closeModal, 1100);
+      })
+      .catch(function (err) { showMsg(msgFor(err)); })
+      .then(function () { setBusy(false); });
+  }
+
+  function submitLogout() {
+    if (busy) return;
+    setBusy(true);
+    post('/logout', {})
+      .then(function () {
+        user = null;
+        renderButton(); renderModal();
+        showMsg('已退出登录。', true);
+      })
+      .catch(function (err) { showMsg(msgFor(err)); })
+      .then(function () { setBusy(false); });
+  }
+
+  btn.addEventListener('click', openModal);
+  modal.addEventListener('click', function (e) {
+    if (e.target === modal || e.target.closest('#authClose')) { closeModal(); return; }
+    if (e.target.closest('#authTabLogin')) { switchTab('login'); return; }
+    if (e.target.closest('#authTabReg')) { switchTab('reg'); return; }
+    if (e.target.closest('#btnDoLogin')) { submitLogin(); return; }
+    if (e.target.closest('#btnDoReg')) { submitRegister(); return; }
+    if (e.target.closest('#btnDoLogout')) { submitLogout(); return; }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !modal.hidden) closeModal();
+  });
+  [['loginName', submitLogin], ['loginPass', submitLogin],
+   ['regName', submitRegister], ['regPass', submitRegister], ['regPass2', submitRegister]]
+    .forEach(function (pair) {
+      document.getElementById(pair[0]).addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') pair[1]();
+      });
+    });
+
+  // 恢复会话：带 Cookie 查一次 me；服务没部署或未登录都安静降级。
+  fetch(API + '/me', { credentials: 'same-origin' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (d && d.user) { user = d.user; renderButton(); }
+    })
+    .catch(function () { /* 服务不可用时不打扰用户 */ });
+})();
