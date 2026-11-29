@@ -11,7 +11,7 @@ META = {
     "team": "一2叁",
     "members": ["汪语桐", "刘迪威", "杨绍旭"],
     "members_line": "汪语桐　·　刘迪威　·　杨绍旭",
-    "repo": "github.com/whisper-evil1/creamcat-desktop-pet",
+    "repo": "github.com/whisper-evil1/star-pet-language",
     "date": "2026 年 11 月 29 日",
     "cover_cap": "封面主视觉为 AI 生成：一只坐在液态玻璃槽里的小动物，背景是模糊的桌面图标与色斑。",
     "stats": "十只宠物　·　八个场景　·　四个网页端　·　168 项自检全过",
@@ -96,4 +96,4 @@ BLOCKS = [
     {"t": "p", "x": "发布后把链接填在这一节。小红书、抖音、视频号的标题要带上「2026 Qoder 高校创造力大赛」。"},
 ]
 
-FOOTER = "一2叁　｜　汪语桐　刘迪威　杨绍旭　｜　仓库 github.com/whisper-evil1/creamcat-desktop-pet\n素材与数据许可见 ASSET_ATTRIBUTION.md"
+FOOTER = "一2叁　｜　汪语桐　刘迪威　杨绍旭　｜　仓库 github.com/whisper-evil1/star-pet-language\n素材与数据许可见 ASSET_ATTRIBUTION.md"
