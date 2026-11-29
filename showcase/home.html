@@ -29,7 +29,7 @@
       <button class="icon-btn" id="btnNest2d">🍡 2D 小窝</button>
       <button class="icon-btn" id="btnRoom3d">🏡 3D 小屋</button>
       <button class="icon-btn desk-btn" id="btnGoDesktop" title="回到桌面，桌宠会在这里等你">🖥 去桌面</button>
-      <button class="login-btn">登录 / 注册</button>
+      <button class="login-btn" id="btnAuth">登录 / 注册</button>
     </div>
   </header>
 
@@ -183,6 +183,43 @@
     </div>
     <div class="mood-chart" id="moodChart"></div>
     <div class="mood-list" id="moodList"></div>
+  </div>
+</div>
+
+<!-- 登录 / 注册浮层：应用自有账号（同源 Function，服务端存账号） -->
+<div class="auth-modal" id="authModal" hidden>
+  <div class="auth-card">
+    <button class="mood-close" id="authClose" aria-label="关闭">×</button>
+    <div class="auth-head">
+      <span class="auth-emoji">🐾</span>
+      <div>
+        <h2>欢迎来到星宠语</h2>
+        <p>注册一个账号，小住客就会记得你。</p>
+      </div>
+    </div>
+    <div class="auth-msg" id="authMsg"></div>
+    <div id="authForms">
+      <div class="auth-tabs" id="authTabs">
+        <button id="authTabLogin" class="on">登录</button>
+        <button id="authTabReg">注册</button>
+      </div>
+      <div class="auth-pane on" id="authPaneLogin">
+        <label>用户名<input id="loginName" autocomplete="username" placeholder="中文 / 小写字母 / 数字" /></label>
+        <label>密码<input id="loginPass" type="password" autocomplete="current-password" placeholder="至少 8 位" /></label>
+        <button class="auth-submit" id="btnDoLogin">登 录</button>
+      </div>
+      <div class="auth-pane" id="authPaneReg">
+        <label>起个用户名<input id="regName" autocomplete="username" placeholder="2–32 位：中文、小写字母、数字、_ -" /></label>
+        <label>设置密码<input id="regPass" type="password" autocomplete="new-password" placeholder="至少 8 位" /></label>
+        <label>再输一次<input id="regPass2" type="password" autocomplete="new-password" placeholder="重复一遍密码" /></label>
+        <button class="auth-submit" id="btnDoReg">注 册</button>
+      </div>
+    </div>
+    <div id="authLogged" hidden>
+      <div class="auth-who">🐾 <b id="authWho"></b></div>
+      <p class="auth-note">已经登录啦，小住客正在等你回来。</p>
+      <button class="auth-submit ghost" id="btnDoLogout">退出登录</button>
+    </div>
   </div>
 </div>
 
