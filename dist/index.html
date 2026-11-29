@@ -5,26 +5,34 @@
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>星宠语 · 在线小屋</title>
 <style>
-  :root{--blue:#2F5B8F;--light:#8AA6C4;--ink:#26313F;--bg:#F4F7FB}
+  :root{
+    --site-bg:#F4F7FB;--site-fg:#26313F;--site-accent:#2F5B8F;--site-on-accent:#FFFFFF;
+    --site-surface:rgba(255,255,255,.86);--site-muted:#62718A;--site-border:#D9E5F2;
+    --site-font:"Microsoft YaHei","PingFang SC",sans-serif;
+    --site-radius:20px;--site-space:1;--site-type:1;--site-motion:1;
+    --blue:#2F5B8F;--light:#8AA6C4;--ink:#26313F;--bg:#F4F7FB}
   *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",sans-serif;
-       color:var(--ink);background:radial-gradient(1200px 600px at 20% -10%,#DCEAF8,transparent 60%),
-       radial-gradient(900px 500px at 90% 10%,#E8E1F5,transparent 55%),var(--bg)}
-  header{padding:56px 24px 18px;text-align:center}
-  .mark{font-size:30px;color:var(--blue)}
-  h1{margin:8px 0;font-size:34px;letter-spacing:2px}
-  header p{margin:6px auto;max-width:620px;color:#62718A;line-height:1.8}
-  .grid{max-width:1020px;margin:28px auto 60px;padding:0 20px;
-        display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
-  a.card{display:block;text-decoration:none;color:inherit;background:rgba(255,255,255,.86);
-    border:1px solid #D9E5F2;border-radius:20px;padding:26px 24px;
-    box-shadow:0 12px 32px rgba(47,91,143,.09);transition:.2s}
+  body{margin:0;min-height:100vh;font-family:var(--site-font);
+       color:var(--site-fg);background:radial-gradient(1200px 600px at 20% -10%,#DCEAF8,transparent 60%),
+       radial-gradient(900px 500px at 90% 10%,#E8E1F5,transparent 55%),var(--site-bg)}
+  header{padding:calc(56px * var(--site-space,1)) calc(24px * var(--site-space,1)) calc(18px * var(--site-space,1));text-align:center}
+  .mark{font-size:30px;color:var(--site-accent)}
+  h1{margin:8px 0;font-size:calc(34px * var(--site-type,1));letter-spacing:2px}
+  header p{margin:6px auto;max-width:620px;color:var(--site-muted);line-height:1.8}
+  .grid{max-width:1020px;margin:calc(28px * var(--site-space,1)) auto calc(60px * var(--site-space,1));padding:0 calc(20px * var(--site-space,1));
+        display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:calc(20px * var(--site-space,1))}
+  a.card{display:block;text-decoration:none;color:inherit;background:var(--site-surface);
+    border:1px solid var(--site-border);border-radius:var(--site-radius);padding:calc(26px * var(--site-space,1)) calc(24px * var(--site-space,1));
+    box-shadow:0 12px 32px rgba(47,91,143,.09);transition:calc(180ms * var(--site-motion,1))}
   a.card:hover{transform:translateY(-4px);border-color:var(--light);
     box-shadow:0 18px 40px rgba(47,91,143,.16)}
   .ic{font-size:34px}
-  h2{font-size:20px;margin:12px 0 8px;color:var(--blue)}
+  h2{font-size:calc(20px * var(--site-type,1));margin:12px 0 8px;color:var(--site-accent)}
   .card p{margin:0;color:#6B7789;line-height:1.75;font-size:14px}
-  footer{text-align:center;padding:20px;color:#93A0B2;font-size:12px}
+  footer{text-align:center;padding:calc(20px * var(--site-space,1));color:var(--site-muted);font-size:12px}
+  @media (prefers-reduced-motion:reduce){
+    a.card{transition:none}
+    a.card:hover{transform:none}}
 </style>
 </head>
 <body>

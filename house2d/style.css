@@ -648,6 +648,32 @@ html, body {
 
 .dialog.chatting .dlg-paw { background: linear-gradient(180deg, #fff4f7, #ffe0e9); color: var(--pink-deep); }
 
+/* 右上角收起按钮 */
+.dlg-close {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  line-height: 1;
+  color: #c3a89d;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.15s;
+}
+
+.dlg-close:hover {
+  background: #fff1f5;
+  color: var(--pink-deep);
+  transform: scale(1.1);
+}
+
 /* ---------------- 提示 ---------------- */
 .hint {
   position: absolute;
@@ -719,19 +745,55 @@ html, body {
 }
 
 /* ---------------- 窄屏 ---------------- */
+/* 竖屏手机会被 force-landscape 旋转成横屏，窄屏规则只作用于"真竖屏" */
 @media (max-width: 900px) {
-  .hud { padding: 10px 12px; }
-  .pc-meta { min-width: 88px; }
-  .pet img { height: calc(var(--ph, 21vh) * 0.8); }
-  .dialog {
+  html:not(.force-landscape) .hud { padding: 10px 12px; }
+  html:not(.force-landscape) .pc-meta { min-width: 88px; }
+  html:not(.force-landscape) .pet img { height: calc(var(--ph, 21vh) * 0.8); }
+  html:not(.force-landscape) .dialog {
     width: calc(100vw - 20px);
     bottom: 12px;
     padding: 14px 56px 14px 132px;
     min-height: 106px;
     border-radius: 24px;
   }
-  .dlg-pet { height: 138px; width: 126px; left: 2px; bottom: calc(100% - 66px); }
-  .dlg-text { font-size: 15px; }
-  .dlg-chips button { font-size: 12.5px; padding: 5px 11px 6px; }
-  .hint { bottom: 132px; font-size: 12px; }
+  html:not(.force-landscape) .dlg-pet { height: 138px; width: 126px; left: 2px; bottom: calc(100% - 66px); }
+  html:not(.force-landscape) .dlg-text { font-size: 15px; }
+  html:not(.force-landscape) .dlg-chips button { font-size: 12.5px; padding: 5px 11px 6px; }
+  html:not(.force-landscape) .hint { bottom: 132px; font-size: 12px; }
 }
+
+/* ---------------- 竖屏手机强制横屏（body 已被旋转，"宽"=100vh） ----------------
+   vh 单位仍按真实竖屏高度算，所以宠物等用 --fl-scale 折算回横屏比例 */
+html.force-landscape .hud { padding: 12px 16px; }
+html.force-landscape .pc-meta { min-width: 118px; }
+html.force-landscape .pet img { height: calc(var(--ph, 21vh) * var(--fl-scale, 0.5)); }
+html.force-landscape .pet-fx {
+  bottom: calc(var(--ph, 21vh) * var(--fl-scale, 0.5) * 0.86);
+  font-size: 20px;
+}
+html.force-landscape .pet-shadow {
+  width: calc(9vh * var(--fl-scale, 0.5));
+  height: calc(2.2vh * var(--fl-scale, 0.5));
+}
+html.force-landscape .dialog {
+  width: min(640px, calc(100vh - 220px));
+  bottom: 14px;
+  min-height: 96px;
+  padding: 12px 54px 14px 120px;
+  border-radius: 22px;
+}
+html.force-landscape .dlg-pet { height: 132px; width: 116px; left: -2px; bottom: calc(100% - 60px); }
+html.force-landscape .dlg-head { gap: 7px; margin-bottom: 5px; }
+html.force-landscape .dlg-name { font-size: 12.5px; padding: 2px 11px 3px; }
+html.force-landscape .dlg-here { font-size: 11px; }
+html.force-landscape .dlg-echo { font-size: 11px; margin-bottom: 2px; }
+html.force-landscape .dlg-text { font-size: 14px; line-height: 1.68; }
+html.force-landscape .dlg-chips { gap: 6px; margin-top: 7px; }
+html.force-landscape .dlg-chips button { font-size: 12px; padding: 5px 11px 6px; }
+html.force-landscape .dlg-chat { margin-top: 7px; gap: 6px; }
+html.force-landscape .dlg-chat input { height: 33px; font-size: 13px; padding: 0 12px; }
+html.force-landscape .dlg-chat button { height: 33px; padding: 0 15px; font-size: 13px; }
+html.force-landscape .dlg-paw { right: 10px; bottom: 10px; width: 40px; height: 40px; }
+html.force-landscape .dlg-close { right: 7px; top: 6px; width: 25px; height: 25px; font-size: 14px; }
+html.force-landscape .hint { bottom: 140px; font-size: 12px; }

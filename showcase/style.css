@@ -240,6 +240,60 @@ body.dragging { cursor: grabbing; }
   background: rgba(233, 211, 163, 0.05);
 }
 
+/* 收起展签：右上角 × + 折叠后的小按钮 */
+.plate-close {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--gold-dim);
+  border: 1px solid rgba(233, 211, 163, 0.25);
+  border-radius: 50%;
+  background: rgba(10, 12, 26, 0.5);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.plate-close:hover {
+  color: var(--gold);
+  border-color: var(--gold-dim);
+  background: rgba(26, 32, 56, 0.6);
+}
+
+.plate-tab {
+  position: fixed;
+  z-index: 5;
+  left: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 9px 14px;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  font-family: inherit;
+  color: var(--gold);
+  border: 1px solid var(--gold-line);
+  border-radius: 999px;
+  background: rgba(10, 14, 28, 0.55);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+  white-space: nowrap;
+}
+.plate-tab.show { opacity: 1; pointer-events: auto; }
+
+html .plate.folded {
+  opacity: 0;
+  transform: translateY(-46%) translateX(-36px);
+  pointer-events: none;
+}
+
 /* ---------------- 底部宠物条 ---------------- */
 
 .rail {
@@ -388,15 +442,16 @@ body.dragging { cursor: grabbing; }
   color: var(--gold-dim);
 }
 
+/* 旋转后的竖屏手机不算"窄屏"，窄屏规则只作用于"真竖屏" */
 @media (max-width: 900px) {
-  .plate { width: 268px; left: 20px; padding: 20px 18px; }
-  .plate-name { font-size: 34px; }
-  .plate-desc { font-size: 12px; line-height: 1.9; }
-  .hud-top { padding: 20px 22px 0; }
-  .brand h1 { font-size: 20px; }
-  .hint { display: none; }
-  .rail { gap: 12px; bottom: 20px; }
-  .pet-btn { width: 48px; height: 48px; }
+  html:not(.force-landscape) .plate { width: 268px; left: 20px; padding: 20px 18px; }
+  html:not(.force-landscape) .plate-name { font-size: 34px; }
+  html:not(.force-landscape) .plate-desc { font-size: 12px; line-height: 1.9; }
+  html:not(.force-landscape) .hud-top { padding: 20px 22px 0; }
+  html:not(.force-landscape) .brand h1 { font-size: 20px; }
+  html:not(.force-landscape) .hint { display: none; }
+  html:not(.force-landscape) .rail { gap: 12px; bottom: 20px; }
+  html:not(.force-landscape) .pet-btn { width: 48px; height: 48px; }
 }
 
 /* ---------------- 回主界面 / 去 3D 小屋 ---------------- */
@@ -426,3 +481,85 @@ body.dragging { cursor: grabbing; }
   background: rgba(26, 32, 56, 0.62);
   color: #fff6e4;
 }
+
+/* ---------------- 手机竖屏：展签落到底部，把星空让给展台（真竖屏才生效） ---------------- */
+@media (max-width: 700px) and (orientation: portrait) {
+  html:not(.force-landscape) .hud-top { padding: 16px 16px 0; }
+  html:not(.force-landscape) .brand h1 { font-size: 19px; white-space: nowrap; }
+  html:not(.force-landscape) .counter { display: none; }
+  html:not(.force-landscape) .toplinks { gap: 6px; }
+  html:not(.force-landscape) .back-home { padding: 6px 12px; font-size: 11px; }
+  html:not(.force-landscape) .plate {
+    left: 12px; right: 12px; top: auto; bottom: 98px;
+    transform: none; width: auto;
+    max-height: 42vh; overflow-y: auto;
+    padding: 18px 16px 14px;
+    scrollbar-width: none;
+  }
+  html:not(.force-landscape) .plate::-webkit-scrollbar { display: none; }
+  html:not(.force-landscape) .plate.fade { transform: translateX(-10px); }
+  html:not(.force-landscape) .plate.folded { transform: translateX(-36px); }
+  html:not(.force-landscape) .plate-name { font-size: 30px; }
+  html:not(.force-landscape) .plate-desc { line-height: 1.85; }
+  html:not(.force-landscape) .rail {
+    left: 12px; right: 12px; transform: none;
+    bottom: 10px; justify-content: flex-start;
+    padding-bottom: 22px;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  html:not(.force-landscape) .rail::-webkit-scrollbar { display: none; }
+}
+
+/* ---------------- 手机横屏：完整展厅布局 ---------------- */
+@media (max-width: 920px) and (orientation: landscape) {
+  .hud-top { padding: 14px 18px 0; }
+  .eyebrow { font-size: 9px; margin-bottom: 4px; letter-spacing: 0.34em; }
+  .brand h1 { font-size: 18px; }
+  .plate {
+    left: 18px; width: 250px;
+    max-height: calc(100% - 130px);
+    overflow-y: auto;
+    padding: 16px 16px 12px;
+    scrollbar-width: none;
+  }
+  .plate::-webkit-scrollbar { display: none; }
+  .plate-name { font-size: 26px; }
+  .plate-desc { font-size: 11.5px; line-height: 1.8; }
+  .plate-quote { margin-top: 10px; font-size: 11.5px; line-height: 1.7; }
+  .plate-tags { margin-top: 10px; gap: 5px; }
+  .rail { bottom: 8px; gap: 10px; padding: 8px 12px; }
+  .pet-btn { width: 42px; height: 42px; }
+  .counter { padding-top: 4px; }
+}
+
+/* ---------------- 竖屏手机强制横屏（body 已旋转，按横屏布局展示） ---------------- */
+html.force-landscape .hud-top { padding: 14px 20px 0; }
+html.force-landscape .eyebrow { font-size: 9px; margin-bottom: 4px; letter-spacing: 0.34em; }
+html.force-landscape .brand h1 { font-size: 18px; }
+html.force-landscape .counter { padding-top: 4px; }
+html.force-landscape .toplinks { gap: 6px; }
+html.force-landscape .back-home { padding: 6px 12px; font-size: 11px; }
+html.force-landscape .hint { display: none; }
+/* 展签收窄加透明，不再挡住中间的角色 */
+html.force-landscape .plate {
+  left: 14px;
+  width: 208px;
+  max-height: calc(100% - 110px);
+  overflow-y: auto;
+  padding: 12px 13px 10px;
+  scrollbar-width: none;
+  background: linear-gradient(160deg, rgba(12, 15, 32, 0.62) 0%, rgba(6, 8, 20, 0.4) 100%);
+}
+html.force-landscape .plate::-webkit-scrollbar { display: none; }
+html.force-landscape .plate-element { font-size: 9px; letter-spacing: 0.22em; margin-bottom: 7px; }
+html.force-landscape .plate-name { font-size: 20px; }
+html.force-landscape .plate-en { margin-top: 5px; font-size: 8.5px; letter-spacing: 0.3em; }
+html.force-landscape .rule { margin: 10px 0 8px; }
+html.force-landscape .plate-desc { font-size: 10.5px; line-height: 1.7; }
+html.force-landscape .plate-quote { margin-top: 6px; padding-left: 8px; font-size: 10px; line-height: 1.6; }
+html.force-landscape .plate-tags { margin-top: 7px; gap: 4px; }
+html.force-landscape .plate-tags li { font-size: 9px; padding: 2px 7px; letter-spacing: 0.1em; }
+html.force-landscape .plate-close { right: 6px; top: 6px; width: 22px; height: 22px; font-size: 13px; }
+html.force-landscape .plate-tab { left: 14px; }
+html.force-landscape .rail { bottom: 8px; gap: 10px; padding: 8px 14px; }
+html.force-landscape .pet-btn { width: 44px; height: 44px; }

@@ -40,6 +40,7 @@
   var chatInput = $('#chatInput');
   var btnSend = $('#btnSend');
   var btnChat = $('#btnChat');
+  var btnDlgClose = $('#btnDlgClose');
 
   /* ================= 地点 =================
    * x/y/w/h : 全景图上的热区（%）
@@ -910,6 +911,12 @@
       if (!dialog.classList.contains('show')) openDialog();
       setTimeout(function () { chatInput.focus(); }, 60);
     }
+  });
+
+  btnDlgClose.addEventListener('click', function () {
+    state.chatting = false;
+    dialog.classList.remove('chatting');
+    closeDialog();
   });
 
   function send() {

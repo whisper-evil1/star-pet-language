@@ -740,8 +740,17 @@
     rail: document.getElementById('rail'),
     bubble: document.getElementById('bubble'),
     bubbleText: document.getElementById('bubbleText'),
-    loader: document.getElementById('loader')
+    loader: document.getElementById('loader'),
+    close: document.getElementById('pClose'),
+    tab: document.getElementById('pTab')
   };
+
+  function setPlateFolded(folded) {
+    el.plate.classList.toggle('folded', folded);
+    el.tab.classList.toggle('show', folded);
+  }
+  el.close.addEventListener('click', function () { setPlateFolded(true); });
+  el.tab.addEventListener('click', function () { setPlateFolded(false); });
 
   el.total.textContent = String(DATA.length).padStart(2, '0');
 
