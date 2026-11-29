@@ -573,6 +573,22 @@
         "parachute": "composite",
         "clean_pad": true
       }
+    },
+    {
+      "id": "naiwa",
+      "name": "奶蛙",
+      "lines": [
+        "呱～今天也要开开心心的呀。",
+        "我蹲在这里，陪你把事情一件件做完。",
+        "累了就停下来，我陪你歇一会儿。",
+        "你认真起来的样子，我一直在旁边看着呢。",
+        "先喝口水吧，不急。"
+      ],
+      "build": {
+        "imported": "tools/import_naiwa.py",
+        "source_repo": "Maple498/nai-wa-codex-pet",
+        "license": "CC BY 4.0"
+      }
     }
   ]
 }

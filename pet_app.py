@@ -111,6 +111,41 @@ def screen_size():
     return user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
 
 
+# ---------- 有机微动：纯函数，便于单测锁定「平滑不抖动」 ----------
+MOVING_STATES = ("walk", "walk_left", "fly", "fly_left", "parachute", "drop", "drag")
+
+
+def micro_target(t, seed, state="idle", excite_t=0.0):
+    """返回 (dx, dy) 目标落点（像素，相对于窗口原点）。
+
+    两条低频正弦叠加，周期以秒计：相邻 30ms 采样的位移远小于 1px，
+    经 _micro_move 的一阶平滑后不会出现上一版那种逐帧跳动的观感。
+    状态切换时只给一次短暂弹性，不持续抖。
+    """
+    sway = math.sin(t * 0.42 + seed * 2.3) * 0.55 + math.sin(t * 0.91 + seed * 0.7) * 0.25
+    bob = math.sin(t * 0.58 + seed * 1.1) * 0.45 + math.sin(t * 0.27 + seed * 2.9) * 0.35
+    env = 0.75 + 0.25 * math.sin(t * 0.11 + seed * 3.1)
+    dx = sway * 1.9 * env
+    dy = -bob * 2.1 * env
+    if state in MOVING_STATES:
+        dx *= 0.3
+        dy *= 0.3
+    if excite_t:
+        dt = t - excite_t
+        if 0.0 <= dt < 3.0:
+            e = math.exp(-dt * 2.4)
+            wob = math.sin(dt * 9.0)
+            dy -= abs(wob) * 2.2 * e
+            dx += wob * 0.9 * e
+    return dx, dy
+
+
+def frame_interval(fps, t, seed):
+    """帧间隔（秒）。起伏收在 ±5.3% 内，避免 6fps 动画被看成忽快忽慢。"""
+    jitter = 1.0 + 0.035 * math.sin(t * 0.53 + seed) + 0.018 * math.sin(t * 1.13 + seed * 0.7)
+    return (1.0 / max(fps, 1)) * jitter
+
+
 def window_frames(skip=()):
     """枚举屏幕上的可见窗口矩形，当作"框"来吸附（标题栏、任务栏、侧边栏都算）。"""
     rects = []
@@ -326,6 +361,13 @@ class PetApp:
         self.label.place(x=0, y=0)
         self.lively_seed = random.random() * 97 + 1
         self.excite_t = 0.0
+        self._micro_x, self._micro_y = 0.0, 0.0
+        # 本地桥接用它判断桌宠是否已经在跑（「去桌面」按钮要保证宠物在桌面）
+        try:
+            with open(os.path.join(ROOT, "runtime.pid"), "w", encoding="utf-8") as f:
+                f.write(str(os.getpid()))
+        except Exception:
+            pass
 
         # 气泡窗口
         self.bub = tk.Toplevel(self.root)
@@ -1143,25 +1185,12 @@ class PetApp:
         self.label.configure(image=frames[idx])
 
     def _micro_move(self):
-        """持续微动：多频叠加的呼吸浮动 + 重心摆动 + 状态切换的弹性回弹。
-        只移动 label 在窗口内的落点，不重建图片，30ms 一次也能保持流畅。"""
+        """持续微动：低频呼吸浮动 + 一阶平滑，落点不再逐帧跳。"""
         t = time.time()
-        s = self.lively_seed
-        sway = math.sin(t * 0.83 + s * 2.3) * 0.66 + math.sin(t * 1.91 + s * 0.7) * 0.34
-        bob = math.sin(t * 2.31 + s * 1.1) * 0.55 + math.sin(t * 0.69 + s * 2.9) * 0.45
-        env = 0.72 + 0.28 * math.sin(t * 0.17 + s * 3.1)
-        dx = sway * 2.2 * env
-        dy = -bob * 2.6 * env
-        # 位移类状态减弱微动，避免和真实走路/飞行/拖拽打架
-        if self.state in ("walk", "walk_left", "fly", "fly_left", "parachute", "drop", "drag"):
-            dx *= 0.35
-            dy *= 0.35
-        e = math.exp(-(t - self.excite_t) * 3.2) if self.excite_t else 0.0
-        if e > 0.002:
-            wob = math.sin((t - self.excite_t) * 15)
-            dy -= abs(wob) * 6 * e
-            dx += wob * 2.5 * e
-        self.label.place(x=int(round(dx)), y=int(round(dy)))
+        tx, ty = micro_target(t, self.lively_seed, self.state, self.excite_t)
+        self._micro_x += (tx - self._micro_x) * 0.18
+        self._micro_y += (ty - self._micro_y) * 0.18
+        self.label.place(x=int(round(self._micro_x)), y=int(round(self._micro_y)))
 
     @staticmethod
     def _alpha_to_key(img):
@@ -2356,11 +2385,13 @@ class PetApp:
 
         spec = self.manifest["actions"].get(self.state, {"fps": 6, "loop": True})
         fps = spec.get("fps", 6)
-        # 帧间隔做轻微起伏，走路/扇翅不再是匀速机械循环
-        jitter = 1.0 + 0.18 * math.sin(now * 0.83 + self.lively_seed) + \
-            0.09 * math.sin(now * 1.91 + self.lively_seed * 0.7)
-        if now - self.last_tick >= (1.0 / max(fps, 1)) * jitter:
-            self.last_tick = now
+        # 帧间隔仅作 ±5% 起伏；累加式基准避免长期漂移，卡顿后直接归位
+        interval = frame_interval(fps, now, self.lively_seed)
+        if now - self.last_tick >= interval:
+            if now - self.last_tick > 1.0:
+                self.last_tick = now
+            else:
+                self.last_tick += interval
             frames = self.imgs[self.state]
             if len(frames) > 1:
                 self.frame += 1

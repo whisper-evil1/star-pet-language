@@ -1015,7 +1015,7 @@
       petMatB.opacity = 0;
     }
 
-    petGroup.position.y = PED_TOP + state.hop;
+    petGroup.position.y = PED_TOP + state.hop + org.bob * 0.013 * org.env;
     petGroup.rotation.z = lean * 0.12;
     pet.scale.set(baseScale, baseScale * breathe, baseScale);
     pet.position.y = PET_SIZE / 2 * baseScale * breathe;

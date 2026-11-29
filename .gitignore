@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 debug/
 runtime.txt
+runtime.pid
 .workbuddy_note
 .workbuddy/
 Thumbs.db
@@ -28,8 +29,15 @@ assets/pets/*/frames_raw/
 # 网页版心情打卡数据（由桌宠自动生成）
 showcase/data/mood_log.js
 
-# 打包产物
+# 打包产物：只保留上线导航页与发布说明，站点内容由 tools/build_site.py 生成
 dist/
+!dist/
+dist/*
+!dist/index.html
+!dist/发布说明.txt
 
 # 接收的外部包
 _incoming/
+
+# 作品介绍排版过程的中间渲染图（只需保留 content.py 与两个渲染器）
+docs/作品介绍/build/_*

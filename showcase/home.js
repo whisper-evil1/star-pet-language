@@ -1,6 +1,6 @@
 /* 星宠语 · 宠物小屋
  * 结构：
- *   SCR / PALETTES   八个场景的程序化 SVG（白天 / 夜晚两套配色）
+ *   SCR / PALETTES   早期程序化 SVG 场景（已由 assets/scenes/*.webp 真实插画替代，保留兼容）
  *   lively.js        跨模块共用的有机微动与动作脉冲
  *   state            当前宠物 / 场景 / 时段 / 挂件 / 三项状态（localStorage 记忆）
  *   交互             场景切换、换伙伴、聊天、穿搭、喂食、图鉴、去展厅
@@ -1184,12 +1184,12 @@
     { id: 'rooftop', name: '星轨天台', em: '✨' }
   ];
 
+  // 场景背景改为真实插画（8 张一一对应，文件名 = 场景 id）
+  // 白天/夜晚用同一张图叠加夜色，保留切场景的缩放动画与花瓣光尘
   function sceneSVG(id, night, thumb) {
-    var uid = 'q' + (++uidSeq);
-    var P = PALETTES[id][night ? 'night' : 'day'];
-    var parts = SCR[id](P, uid, night, !!thumb);
-    return '<svg viewBox="0 0 800 560" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">' +
-      '<defs>' + parts[0] + '</defs>' + parts[1] + '</svg>';
+    var src = 'assets/scenes/' + id + '.webp';
+    return '<img class="scene-photo' + (night ? ' night' : '') + (thumb ? ' thumb' : '') +
+      '" src="' + src + '" alt="" />';
   }
 
   /* ---------------- DOM ---------------- */
@@ -1251,6 +1251,7 @@
 
   function paintScene(animate) {
     sceneBg.innerHTML = '<div class="zoom" style="width:100%;height:100%">' + sceneSVG(state.scene, state.night) + '</div>';
+    sceneBg.classList.toggle('is-night', !!state.night);
     if (animate !== false) sceneBg.firstChild.classList.add('zoom');
     makeParticles();
   }
@@ -1579,7 +1580,7 @@
     state.bond = Math.min(100, state.bond + 1);
     save();
     renderStat();
-    hop();
+    hop('eat');
     var line = state.full >= 100 ? '吃不下了…肚子圆圆的。' : f.nm + '！谢谢你，好好吃～';
     say(line);
     pushMsg(pet().name, line, false);
@@ -1726,6 +1727,43 @@
     if (name === 'dex') renderDex();
   }
 
+  /* ---------------- 去桌面：本地桥接，一键露出桌宠 ---------------- */
+  var DESK_BRIDGE = 'http://127.0.0.1:8766';
+  var deskToastTimer = null;
+  function deskToast(msg) {
+    var t = document.getElementById('deskToast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'deskToast'; t.className = 'desk-toast';
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(deskToastTimer);
+    deskToastTimer = setTimeout(function () { t.classList.remove('on'); }, 2800);
+  }
+  function goDesktop() {
+    deskToast('正在回到桌面…');
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (!settled) { settled = true; deskToast('桥接还没就绪，请双击「打开星宠语主界面.bat」再试一次'); }
+    }, 4000);
+    fetch(DESK_BRIDGE + '/api/show-desktop', { method: 'POST', mode: 'cors' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        if (settled) return;
+        settled = true; clearTimeout(timer);
+        deskToast(d && d.ok
+          ? ('已回到桌面 · 桌宠在等你' + (d.pet_started ? '（已帮你启动）' : ''))
+          : '没能让桌宠出现，请双击「启动桌宠.bat」');
+      })
+      .catch(function () {
+        if (settled) return;
+        settled = true; clearTimeout(timer);
+        deskToast('桥接还没就绪，请双击「打开星宠语主界面.bat」再试一次');
+      });
+  }
+
   /* ---------------- 事件绑定 ---------------- */
   sceneRow.addEventListener('click', function (e) {
     var card = e.target.closest('.scene-card');
@@ -1745,6 +1783,7 @@
   $('#btnSwitch').addEventListener('click', function () { switchPet(1); });
 
   document.addEventListener('click', function (e) {
+    if (e.target.closest('#btnGoDesktop, #btnGoDesktop2')) { goDesktop(); return; }
     if (e.target.closest('#btnMoodLog')) { openMoodModal(); return; }
     if (e.target.closest('#moodClose') || e.target.id === 'moodModal') { closeMoodModal(); return; }
     var nav = e.target.closest('[data-view]');

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>星宠语 · 在线小屋</title>
+<style>
+  :root{--blue:#2F5B8F;--light:#8AA6C4;--ink:#26313F;--bg:#F4F7FB}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+       color:var(--ink);background:radial-gradient(1200px 600px at 20% -10%,#DCEAF8,transparent 60%),
+       radial-gradient(900px 500px at 90% 10%,#E8E1F5,transparent 55%),var(--bg)}
+  header{padding:56px 24px 18px;text-align:center}
+  .mark{font-size:30px;color:var(--blue)}
+  h1{margin:8px 0;font-size:34px;letter-spacing:2px}
+  header p{margin:6px auto;max-width:620px;color:#62718A;line-height:1.8}
+  .grid{max-width:1020px;margin:28px auto 60px;padding:0 20px;
+        display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+  a.card{display:block;text-decoration:none;color:inherit;background:rgba(255,255,255,.86);
+    border:1px solid #D9E5F2;border-radius:20px;padding:26px 24px;
+    box-shadow:0 12px 32px rgba(47,91,143,.09);transition:.2s}
+  a.card:hover{transform:translateY(-4px);border-color:var(--light);
+    box-shadow:0 18px 40px rgba(47,91,143,.16)}
+  .ic{font-size:34px}
+  h2{font-size:20px;margin:12px 0 8px;color:var(--blue)}
+  .card p{margin:0;color:#6B7789;line-height:1.75;font-size:14px}
+  footer{text-align:center;padding:20px;color:#93A0B2;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div class="mark">✦</div>
+  <h1>星宠语</h1>
+  <p>让可爱的生命，住进你的世界。选一处地方，进去看看它们今天在做什么。</p>
+</header>
+<main class="grid">
+  <a class="card" href="showcase/home.html">
+    <div class="ic">🏡</div><h2>宠物小屋</h2>
+    <p>主界面：八处场景、白天夜晚切换、聊天、穿搭与喂食。最完整的入口。</p>
+  </a>
+  <a class="card" href="house2d/index.html">
+    <div class="ic">🍡</div><h2>2D 小窝</h2>
+    <p>点家具切近景，宠物会走过去接话；摸摸它，心情条会涨。</p>
+  </a>
+  <a class="card" href="showcase/index.html">
+    <div class="ic">✦</div><h2>星穹展厅</h2>
+    <p>星空下的旋转展台，拖动看背面，滚轮拉近，认识每一位住客。</p>
+  </a>
+  <a class="card" href="room3d/index.html">
+    <div class="ic">🏡</div><h2>3D 小屋</h2>
+    <p>真实房间：WASD 走动、点地板寻路、与家具互动，看它自己散步。</p>
+  </a>
+</main>
+<footer>星宠语 · 本地静态站点 · 无需登录</footer>
+</body>
+</html>
