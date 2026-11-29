@@ -14,7 +14,8 @@ import os
 import threading
 from ctypes import wintypes
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+from paths import app_dir
+ROOT = app_dir()
 CACHE_DIR = os.path.join(ROOT, "assets", "voice_cache")
 
 # 音色：晓晓——温柔自然的女声；略降速、微升调，听感更甜

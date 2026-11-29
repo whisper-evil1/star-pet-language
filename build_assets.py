@@ -607,7 +607,8 @@ def main():
     with open(REGISTRY, encoding="utf-8") as f:
         registry = json.load(f)
     wanted = [a for a in sys.argv[1:] if not a.startswith("-")]
-    pets = registry["pets"]
+    # 外部导入的宠物包有自己的转换脚本，不走 AI 图集重建流程。
+    pets = [p for p in registry["pets"] if "imported" not in p.get("build", {})]
     if wanted:
         pets = [p for p in pets if p["id"] in wanted]
         if not pets:

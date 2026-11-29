@@ -18,7 +18,8 @@ import urllib.request
 
 import pet_chat
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+from paths import app_dir
+ROOT = app_dir()
 STATE_PATH = os.path.join(ROOT, "conversation.json")
 CONFIG_PATH = os.path.join(ROOT, "config.json")
 
@@ -40,10 +41,26 @@ REMEMBER = re.compile(r"记得|还记得|说过|刚才|之前")
 POS_WORDS = ("开心", "高兴", "快乐", "不错", "很好", "顺利", "喜欢", "爱", "棒", "好")
 NEG_WORDS = ("难过", "伤心", "累", "疲惫", "烦", "焦虑", "紧张", "压力", "失落", "孤独", "生气", "糟")
 
+def _cheer_audience(text):
+    """从话语中识别需要照亮的处境，返回 data/cheer_phrases.json 的分组键。"""
+    for key, item in (pet_chat.CHEER.get("audiences", {}) or {}).items():
+        if any(k in text for k in (item.get("keys") or [])):
+            return key
+    return None
+
+
+# 用户情绪词 -> 共情策略标签（来自 data/empathy_phrases.json）
+_EMOTION_KEYS = {
+    "焦虑": "anxious", "紧张": "anxious", "压力": "anxious",
+    "难过": "sad", "伤心": "sad", "失落": "sad",
+    "孤独": "lonely", "生气": "angry", "累": "tired", "疲惫": "tired",
+}
+
 FOLLOWUPS = {
     "setname": ["今天想让我陪你聊点什么？", "我们就算认识啦，对吧？"],
     "greet": ["今天过得怎么样？", "想跟我聊点什么？"],
-    "emotion": ["是今天遇到什么了吗？", "要不要跟我说说，发生了什么？"],
+    "emotion": ["是今天遇到什么了吗？", "要不要跟我说说，发生了什么？",
+                "不用讲得很清楚，先说一句就好，可以吗？", "想从哪里说起？我在听。"],
     "preference": ["它最吸引你的是什么？", "那你会常去看它吗？"],
     "question": ["你问这个，是在意什么呢？", "你想知道哪一部分？"],
     "action": ["还有别的想让我做的吗？", "要我陪你过去看看吗？"],
@@ -51,6 +68,7 @@ FOLLOWUPS = {
     "memory": ["还有什么是我应该记住的？", "你想让我把它记在哪里？"],
     "crisis": ["我想认真听你说，好吗？"],
     "support": ["现在的一个小动作，想先从哪里开始？"],
+    "cheer": ["这样的日子，你想先聊哪一段？", "接下来想让我陪你做什么？", "今天还有什么想说的吗？"],
 }
 
 
@@ -121,6 +139,8 @@ class DialogueEngine:
         t = text.strip().lower()
         if NAME_RE.search(text):
             return "setname"
+        if _cheer_audience(text):
+            return "cheer"
         if GREET.search(t):
             return "greet"
         if BYE.search(t):
@@ -185,6 +205,9 @@ class DialogueEngine:
         if intent == "setname":
             who = facts.get("name") or user_name or "你"
             ack = "「" + who + "」…真好听。\n以后我就这么叫你啦，" + who + "。"
+        elif intent == "cheer":
+            ak = _cheer_audience(text)
+            ack = pet_chat.cheer_reply(ak) if ak else "我在呢。"
         elif intent == "greet":
             hour = time.localtime().tm_hour
             head = "早上好呀～" if hour < 11 else ("下午好～" if hour < 18 else "晚上好呀～")
@@ -210,6 +233,12 @@ class DialogueEngine:
         elif intent == "emotion":
             ack = ("（轻轻靠近一点）\n听你这么说，我有点心疼。" if senti <= 0
                    else "听起来很不错呀，我也替你高兴。")
+            if senti <= 0 and topic:
+                em_key = _EMOTION_KEYS.get(topic, "")
+                if em_key:
+                    line = pet_chat.empathy_line("ack", em_key)
+                    if line:
+                        ack += "\n" + line
         elif intent == "action":
             ack = "好呀，我陪你。"
         elif intent == "question":
@@ -327,6 +356,8 @@ class DialogueEngine:
         delta = pet_chat.RID_DELTA.get(intent, (0, 0))
         if intent == "emotion":
             delta = (-1, 2) if _sentiment(raw) <= 0 else (3, 2)
+        if intent == "cheer":
+            delta = (7, 5)
         if intent == "affection":
             delta = (7, 5)
         if intent == "preference":

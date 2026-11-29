@@ -47,8 +47,8 @@ pet/
 ├── pet_dialogue.py        ★ 上下文对话引擎 + 可选 OpenAI 兼容接口
 ├── build_assets.py        素材构建：AI 图集 -> 每只的 frames/（支持 --pet 指定）
 ├── selftest.py            逻辑自检（168 项，含每个宠物包的帧结构、玻璃 UI 排版与落点）
-├── tools/test_motion.py   微动确定性单测（位移幅度、相邻帧跳变、帧间隔波动）
-├── tools/gui_smoke.py     真机 GUI 冒烟（7/7：窗口、微动、多帧、气泡、无回调异常）
+├── tools/test_motion.py   静止确定性单测（落点恒为原点、帧间隔恒定）
+├── tools/gui_smoke.py     真机 GUI 冒烟（7/7：窗口、静置静止、多帧、气泡、无回调异常）
 ├── tools/desktop_bridge.py 本地「去桌面」桥接（127.0.0.1:8766，确保桌宠并露出桌面）
 ├── house2d/               2D 小窝（主界面：全景 + 六个近景场景 + 会接话的对话框）
 ├── showcase/              Web 界面：宠物图鉴（home）+ 星穹展厅（index）
@@ -90,7 +90,7 @@ pet/
 ├── tools/preview_frames.py  重新生成 docs/frames 对照图
 ├── tools/preview_menu.py    离线渲染右键菜单（不开窗口，输出 PNG 看玻璃质感）
 ├── tools/menu_shot.py       真机验收：右键 -> 截图 -> 悬停/点击菜单项
-├── tools/gui_smoke.py       真机冒烟：开真实窗口跑 3 秒，验微动 / 多帧动作 / 气泡
+├── tools/gui_smoke.py       真机冒烟：开真实窗口跑 3 秒，验静置静止 / 多帧动作 / 气泡
 ├── tools/launch.py         后台启动（脱离终端，关掉控制台不会退出）
 ├── tools/shot.py           截取屏幕区域（验收用）
 └── debug/                 调试输出（XINGHU_SNAP_TEST 的结果）
@@ -169,10 +169,9 @@ py -3 pet_app.py --pet naitang
 - **存档**：场景、时段、挂件、三项状态存在浏览器 localStorage（`xingchongyu.house.v2`），换电脑不同步。
 - **去展厅**：舞台右下角「✦ 星穹展厅」→ `index.html`。
 - **灵动感**：`showcase/lively.js` 是共用的有机运动算法（多频正弦叠加 + 慢包络 + 随机相位），
-  主界面、2D 小窝用 `data-lively` 接入，3D 小屋与展厅调用 `Lively.organic()`，
-  Python 桌宠窗口用同一组低频公式做位置微动：目标位移经一阶平滑后再落点，
-  相邻 30ms 的位移小于 0.05px，不会有逐帧抖动的观感；帧间隔起伏收在 ±5% 以内，
-  打招呼/喂食/跳跃是带优先级的短促弹性脉冲，不再是匀速机械循环。
+  主界面、2D 小窝用 `data-lively` 接入，3D 小屋与展厅调用 `Lively.organic()`。
+  Python 桌宠窗口的落点固定在桌面原位，不做任何位置微动，帧间隔也恒定；
+  打招呼/喂食/跳跃仍按帧动画正常播放，不会因为静止而丢失动作反馈。
 
 ```
 showcase/

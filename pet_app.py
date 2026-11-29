@@ -29,7 +29,8 @@ import pet_dialogue
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+from paths import app_dir
+ROOT = app_dir()
 PETS_DIR = os.path.join(ROOT, "assets", "pets")
 REGISTRY = os.path.join(ROOT, "pets.json")
 CONFIG_PATH = os.path.join(ROOT, "config.json")
@@ -111,39 +112,21 @@ def screen_size():
     return user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
 
 
-# ---------- 有机微动：纯函数，便于单测锁定「平滑不抖动」 ----------
+# ---------- 落地静止：宠物不再做位置微动，帧间隔恒定 ----------
 MOVING_STATES = ("walk", "walk_left", "fly", "fly_left", "parachute", "drop", "drag")
 
 
 def micro_target(t, seed, state="idle", excite_t=0.0):
-    """返回 (dx, dy) 目标落点（像素，相对于窗口原点）。
+    """宠物在桌面上完全静止：落点恒为窗口原点 (0, 0)。
 
-    两条低频正弦叠加，周期以秒计：相邻 30ms 采样的位移远小于 1px，
-    经 _micro_move 的一阶平滑后不会出现上一版那种逐帧跳动的观感。
-    状态切换时只给一次短暂弹性，不持续抖。
+    保留函数签名供单测与旧调用使用，但不返回任何位移。
     """
-    sway = math.sin(t * 0.42 + seed * 2.3) * 0.55 + math.sin(t * 0.91 + seed * 0.7) * 0.25
-    bob = math.sin(t * 0.58 + seed * 1.1) * 0.45 + math.sin(t * 0.27 + seed * 2.9) * 0.35
-    env = 0.75 + 0.25 * math.sin(t * 0.11 + seed * 3.1)
-    dx = sway * 1.9 * env
-    dy = -bob * 2.1 * env
-    if state in MOVING_STATES:
-        dx *= 0.3
-        dy *= 0.3
-    if excite_t:
-        dt = t - excite_t
-        if 0.0 <= dt < 3.0:
-            e = math.exp(-dt * 2.4)
-            wob = math.sin(dt * 9.0)
-            dy -= abs(wob) * 2.2 * e
-            dx += wob * 0.9 * e
-    return dx, dy
+    return 0.0, 0.0
 
 
 def frame_interval(fps, t, seed):
-    """帧间隔（秒）。起伏收在 ±5.3% 内，避免 6fps 动画被看成忽快忽慢。"""
-    jitter = 1.0 + 0.035 * math.sin(t * 0.53 + seed) + 0.018 * math.sin(t * 1.13 + seed * 0.7)
-    return (1.0 / max(fps, 1)) * jitter
+    """帧间隔（秒）恒定，避免动画忽快忽慢。"""
+    return 1.0 / max(fps, 1)
 
 
 def window_frames(skip=()):
@@ -330,6 +313,12 @@ class PetApp:
         self._chat_busy = False
         self._chat_guard = 0.0          # 刚打开输入条的保护期，避免被同一帧的"点别处"关掉
         self._ui_press = False          # 点状态条/输入条时不走桌面点击逻辑
+        # Win+H 听写接管：静默 2.5 秒自动发送，超时 45 秒取消
+        self._dictating = False
+        self._dictate_job = None
+        self._dictate_last = ""
+        self._dictate_stable = 0.0
+        self._dictate_start = 0.0
         # P0 情绪记忆：衰减前先算出离线时长，再决定要不要主动问候
         raw_seen = self.cfg.get("last_seen")
         try:
@@ -1185,12 +1174,8 @@ class PetApp:
         self.label.configure(image=frames[idx])
 
     def _micro_move(self):
-        """持续微动：低频呼吸浮动 + 一阶平滑，落点不再逐帧跳。"""
-        t = time.time()
-        tx, ty = micro_target(t, self.lively_seed, self.state, self.excite_t)
-        self._micro_x += (tx - self._micro_x) * 0.18
-        self._micro_y += (ty - self._micro_y) * 0.18
-        self.label.place(x=int(round(self._micro_x)), y=int(round(self._micro_y)))
+        """宠物在桌面上完全静止：标签固定在窗口原点，不做任何位移。"""
+        self.label.place(x=0, y=0)
 
     @staticmethod
     def _alpha_to_key(img):
@@ -1348,13 +1333,15 @@ class PetApp:
                                 outline=(255, 255, 255, 24), width=S)
             d.line([(52 * S, 11 * S), (282 * S, 11 * S)],
                    fill=(0, 0, 0, 64), width=S)
-            # 左端星芒：给纯文字入口一点"液态"的装饰
+            # 左端声波：点一下开始说话（Win+H 系统听写）
             cx, cy = 26 * S, (h // 2) * S
-            r1, r2 = 7 * S, int(1.8 * S)
-            d.polygon([(cx, cy - r1), (cx + r2, cy - r2), (cx + r1, cy),
-                       (cx + r2, cy + r2), (cx, cy + r1), (cx - r2, cy + r2),
-                       (cx - r1, cy), (cx - r2, cy - r2)],
-                      fill=(255, 247, 232, 180))
+            wave = (255, 247, 232, 210)
+            d.ellipse([cx - 5 * S, cy - 7 * S, cx + 5 * S, cy + 7 * S],
+                      outline=wave, width=int(1.8 * S))
+            d.arc([cx - 10 * S, cy - 12 * S, cx + 10 * S, cy + 12 * S],
+                  start=-55, end=55, fill=wave, width=int(1.8 * S))
+            d.arc([cx - 10 * S, cy - 12 * S, cx + 10 * S, cy + 12 * S],
+                  start=125, end=235, fill=wave, width=int(1.8 * S))
             # 与输入区之间的细分隔线
             dx = (w - 122) * S
             d.line([(dx, 16 * S), (dx, (h - 16) * S)],
@@ -1513,10 +1500,12 @@ class PetApp:
         self._show_bubble(text)
 
     def _say_voice(self, text):
-        """气泡 + 语音朗读；语音失败时气泡照常显示。"""
+        """气泡 + 语音朗读；括号里的动作描写不念出来。"""
         self._say(text)
         if self._voice:
-            self._voice.speak(text)
+            import re
+            spoken = re.sub(r"（[^）]{1,40}）", "", text or "")
+            self._voice.speak(spoken)
 
     # ---------- 液态玻璃：悬停工具条 / 聊天输入条 ----------
     def _glass_pill(self, w, h, radius, extra=None, keyed=True, sky=1.0, tone=1.0):
@@ -1830,7 +1819,7 @@ class PetApp:
         bg.place(x=0, y=0)
         bg.bind("<Button-1>", self._on_chat_bar_click)
 
-        placeholder = "想做什么事，直接跟我说"
+        placeholder = "打字，或点左侧声波说话"
         entry = tk.Entry(win, font=("Microsoft YaHei", 11), bg="#27262D",
                          fg="#A6A1A6", relief="flat", highlightthickness=0,
                          insertbackground="#F4F0EC")
@@ -1856,23 +1845,27 @@ class PetApp:
 
     def _chat_focus_in(self):
         e = self._chat_entry
-        if e is not None and e.get() == self._chat_placeholder:
+        if e is not None and not self._dictating and e.get() == self._chat_placeholder:
             e.delete(0, "end")
             e.configure(fg="#F1EDE9")
 
     def _chat_focus_out(self):
         e = self._chat_entry
-        if e is not None and not e.get().strip():
+        if e is not None and not self._dictating and not e.get().strip():
             e.insert(0, self._chat_placeholder)
             e.configure(fg="#A6A1A6")
 
     def _on_chat_bar_click(self, event):
         x = event.x
         if x >= 378:                 # 发送箭头
+            self._stop_dictate()
             self._send_chat()
-        elif x >= 326:               # 麦克风 = 语音朗读开关
+        elif x >= 326:               # 麦克风 = 朗读静音开关
             self._toggle_voice()
+        elif x <= 42:                # 声波 = 开始说话
+            self._toggle_dictate()
         else:
+            self._stop_dictate()
             self._chat_entry.focus_set()
 
     def _chat_contains(self, mx, my):
@@ -1882,13 +1875,74 @@ class PetApp:
         x, y = win.winfo_x(), win.winfo_y()
         return x <= mx <= x + win.winfo_width() and y <= my <= y + win.winfo_height()
 
+    def _toggle_dictate(self):
+        """点声波按钮：交给 Windows 听写（Win+H），静默后自动发送。"""
+        if self._dictating:
+            self._stop_dictate(restore=True)
+            self._show_bubble("先不听了，打字也行。", small=True, hold=1500)
+            return
+        entry = self._chat_entry
+        if entry is None or not entry.winfo_exists():
+            return
+        if self._chat_busy:
+            self._show_bubble("我刚说完，等我一下下。", small=True, hold=1500)
+            return
+        self._dictating = True
+        self._dictate_last = ""
+        self._dictate_stable = time.time()
+        self._dictate_start = time.time()
+        entry.delete(0, "end")
+        entry.configure(fg="#F1EDE9")
+        entry.focus_set()
+        self._show_bubble("按 Win+H 开始说话，说完停一下我就回你。",
+                          small=True, hold=3200)
+        self._dictate_poll()
+
+    def _dictate_poll(self):
+        if not self._dictating:
+            return
+        entry = self._chat_entry
+        if entry is None or not entry.winfo_exists():
+            self._stop_dictate()
+            return
+        text = entry.get().strip()
+        now = time.time()
+        if text and text != self._chat_placeholder:
+            if text != self._dictate_last:
+                self._dictate_last = text
+                self._dictate_stable = now
+            elif now - self._dictate_stable >= 2.5:
+                self._stop_dictate()
+                self._send_chat()
+                return
+        if now - self._dictate_start > 45:
+            self._stop_dictate(restore=True)
+            self._show_bubble("没听到呀，按 Win+H 再试一次？",
+                              small=True, hold=2000)
+            return
+        self._dictate_job = self.root.after(150, self._dictate_poll)
+
+    def _stop_dictate(self, restore=False):
+        self._dictating = False
+        if self._dictate_job is not None:
+            try:
+                self.root.after_cancel(self._dictate_job)
+            except Exception:
+                pass
+            self._dictate_job = None
+        if restore and self._chat_entry is not None and self._chat_entry.winfo_exists():
+            if not self._chat_entry.get().strip():
+                self._chat_entry.insert(0, self._chat_placeholder)
+                self._chat_entry.configure(fg="#A6A1A6")
+
     def _toggle_voice(self):
         if self._voice:
             self._voice.enabled = not self._voice.enabled
-            self._show_bubble("语音朗读打开了～" if self._voice.enabled
-                              else "语音朗读先关掉啦。", small=True, hold=1800)
+            self._show_bubble("已恢复朗读～" if self._voice.enabled
+                              else "已静音，点我恢复。", small=True, hold=1800)
 
     def _close_chat(self):
+        self._stop_dictate()
         if self._chat_win is not None:
             try:
                 self._chat_win.destroy()

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""真机 GUI 冒烟：用真实 Tk 窗口跑一遍 PetApp，验证「窗口起来 / 微动在动 / 多帧动作在推进 / 气泡能弹」。
+"""真机 GUI 冒烟：用真实 Tk 窗口跑一遍 PetApp，验证「窗口起来 / 静置完全静止 / 多帧动作在推进 / 气泡能弹」。
 
 和 selftest.py 的分工：selftest 是无 GUI 的逻辑自检（构造假窗口算几何），
 本脚本会真的开一个透明窗口、跑真实事件循环，跑完自己关掉，耗时约 3 秒。
@@ -141,8 +141,9 @@ def _judge(r):
     return [
         ("窗口真实映射", w.get("mapped") and w.get("viewable"), w.get("geometry")),
         ("窗口尺寸合理", (w.get("size") or [0])[0] >= 120, w.get("size")),
-        ("静置微动平滑（相邻 ≤1px）", i.get("max_step", 99) <= 1,
-         "max_step=%s dx=%s dy=%s" % (i.get("max_step"), i.get("dx"), i.get("dy"))),
+        ("静置完全静止（无位移）", i.get("max_step", 99) == 0 and i.get("moved") == 0,
+         "max_step=%s moved=%s dx=%s dy=%s"
+         % (i.get("max_step"), i.get("moved"), i.get("dx"), i.get("dy"))),
         ("动作切换生效", f.get("states") == ["fly"], f.get("states")),
         ("多帧动画在推进", len(f.get("frames") or []) > 1, f.get("frames")),
         ("气泡窗口弹出", b.get("mapped"), b.get("geometry")),

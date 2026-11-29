@@ -4,14 +4,106 @@
 纯本地、零依赖、不联网。返回 (回复文本, 用户名字或 None)。
 用户名字由调用方存进 config.json，实现「我叫小满」的记忆。
 """
+import json
+import os
 import random
 import re
 import time
+
+# 共情策略：从 EmpatheticDialogues 的情绪标签中提炼，非逐句翻译。
+# 数据文件缺失时静默降级，桌宠其余功能不受影响。
+from paths import app_dir
+_EMPATHY_PATH = os.path.join(app_dir(), "data", "empathy_phrases.json")
+
+
+def _load_empathy():
+    try:
+        with open(_EMPATHY_PATH, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+EMPATHY = _load_empathy()
+
+# 阳光/鼓励策略：从 EmpatheticDialogues 的积极标签提炼，按真实处境分层。
+_CHEER_PATH = os.path.join(app_dir(), "data", "cheer_phrases.json")
+
+
+def _load_cheer():
+    try:
+        with open(_CHEER_PATH, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+CHEER = _load_cheer()
+
+
+def cheer_keys(audience):
+    return (CHEER.get("audiences", {}).get(audience, {}) or {}).get("keys", [])
+
+
+def cheer_reply(audience):
+    """给出带动作描写的阳光回应；缺数据时返回空串。"""
+    item = (CHEER.get("audiences", {}).get(audience, {}) or {})
+    if not item:
+        return ""
+    lines = [item.get("gesture", "")]
+    pool = item.get("lines") or []
+    if pool:
+        lines.append(random.choice(pool))
+    if random.random() < 0.35:
+        groups = list((CHEER.get("strategies", {}) or {}).values())
+        groups = [g for g in groups if g]
+        if groups:
+            lines.append(random.choice(random.choice(groups)))
+    return "\n".join(x for x in lines if x)
+
+
+def empathy_line(kind, emotion=None):
+    """按情绪取一句中文共情表达；没有对应条目时返回空串。"""
+    buckets = dict(EMPATHY.get("generic", {}))
+    if emotion:
+        buckets.update(EMPATHY.get("by_emotion", {}).get(emotion, {}))
+    pool = buckets.get(kind) or []
+    return random.choice(pool) if pool else ""
+
+
+def empathy_reply(emotion, with_step=True):
+    """组合共情回应：先接住感受，再陪伴或给一个很小的动作。"""
+    lines = []
+    ack = empathy_line("ack", emotion)
+    if ack:
+        lines.append(ack)
+    second = empathy_line("stay" if emotion in ("sad", "lonely") else "validate",
+                          emotion)
+    if second:
+        lines.append(second)
+    if with_step:
+        step = empathy_line("step", emotion)
+        if step:
+            lines.append(step)
+    else:
+        invite = empathy_line("invite", emotion)
+        if invite:
+            lines.append(invite)
+    return "\n".join(lines)
+
 
 # 规则顺序即优先级：与 2D 小窝一致，先匹配先返回。
 # 元素：(id, 关键词列表, 回复 或 callable(text, ctx)->回复)
 RULES = [
     ("setname", ["我叫", "我是", "叫我"], None),
+    ("cheer_work", cheer_keys("work"), lambda t, c: cheer_reply("work")),
+    ("cheer_heartbreak", cheer_keys("heartbreak"), lambda t, c: cheer_reply("heartbreak")),
+    ("cheer_study", cheer_keys("study"), lambda t, c: cheer_reply("study")),
+    ("cheer_lonely_bright", cheer_keys("lonely_bright"), lambda t, c: cheer_reply("lonely_bright")),
+    ("cheer_companion", cheer_keys("companion"), lambda t, c: cheer_reply("companion")),
+    ("cheer_need_love", cheer_keys("need_love"), lambda t, c: cheer_reply("need_love")),
     ("name", ["名字", "你是谁", "叫什么"], lambda t, c: "我叫" + c["name"] + "呀，就住在你的桌面上。\n你怎么称呼？"),
     ("remember", ["记住"], lambda t, c: "记住啦，" + c["user"] + "。\n我把你的名字放在最里面的那格。" if c["user"] else "记住啦，写在心里的那种。"),
     ("age", ["几岁", "多大", "年龄"], lambda t, c: "按你们的算法…大概三岁？\n不过我不太在意这个。"),
@@ -31,6 +123,8 @@ RULES = [
     ("taste", ["好吃", "香吗", "味道"], lambda t, c: "好吃呀，脆脆的。\n你要不要也来一口？"),
     ("no_food", ["没有", "没得", "等我", "等一下", "待会", "下次"], lambda t, c: "那我先忍一忍…\n等你有空再给我嘛，我不急。"),
     ("food", ["饿", "吃", "饭", "零食", "鱼干", "牛奶", "饼干", "点心"], lambda t, c: "有点想吃小鱼干…\n你会给我吗？"),
+    ("anxious", ["好焦虑", "很焦虑", "太焦虑", "压力好大", "压力大", "睡不着", "心慌", "喘不过气"],
+     lambda t, c: empathy_reply("anxious")),
     ("sleep", ["困", "睡", "晚安", "休息", "哈欠", "做梦"], lambda t, c: "那我去床上躺一会儿…\n你点一下床就能找到我。"),
     ("accompany", ["陪你", "陪着你", "陪一会儿"], lambda t, c: "（往你手边挪了挪）\n嗯…有你在就不怕黑了。"),
     ("play", ["玩", "球", "游戏", "一起"], lambda t, c: "好呀，去地毯上追球吧！"),
@@ -49,6 +143,12 @@ RULES = [
     ("cold", ["怕冷", "冷吗", "冷不冷"], lambda t, c: "我有一身毛毛呀，不怕冷。\n倒是你，手凉凉的，要不要贴着我？"),
     ("warm", ["暖暖", "暖手", "贴着我", "暖和"], lambda t, c: "（整只贴在你手心里）\n这样暖一点吗？我体温偏高的。"),
     ("come_more", ["常来", "天天来", "每天都来", "一直来"], lambda t, c: "那我每天都在这儿等你。\n（把门口的位置先占好）"),
+    ("lonely", ["孤独", "孤单", "没人陪", "一个人待"],
+     lambda t, c: empathy_reply("lonely", False)),
+    ("frustrated", ["好烦", "烦死", "气死", "生气", "崩溃"],
+     lambda t, c: empathy_reply("angry", False)),
+    ("tired", ["好累", "太累", "累死", "筋疲力尽", "撑不住"],
+     lambda t, c: empathy_reply("tired")),
     ("better", ["我好多", "好些了", "没事了", "好一点"], lambda t, c: "那就好。\n我陪你到你不难过为止。"),
     ("backsoon", ["很快回来", "马上回来", "就回来", "一会儿就回"], lambda t, c: "嗯，我数着时间。\n（趴在门口，耳朵朝着门的方向）"),
     ("love", ["喜欢", "爱你", "宝贝", "最好了", "离不开", "真好"], lambda t, c: "我也喜欢你。\n（尾巴绕住你的手）"),
@@ -124,6 +224,11 @@ RID_DELTA = {
     "start": (5, 2), "hi": (2, 1), "come_more": (2, 2), "accompany": (3, 3),
     "sad": (-3, 2), "mood": (-1, 1), "bye": (0, 1), "story": (2, 2),
     "warm": (4, 3), "spin": (3, 1),
+    "anxious": (-1, 3), "lonely": (-1, 3),
+    "frustrated": (-1, 2), "tired": (-1, 2),
+    "cheer_work": (8, 4), "cheer_heartbreak": (5, 6),
+    "cheer_study": (6, 4), "cheer_lonely_bright": (7, 6),
+    "cheer_companion": (6, 5), "cheer_need_love": (6, 7),
 }
 
 
